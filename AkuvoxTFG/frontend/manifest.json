@@ -1,0 +1,23 @@
+{
+  "name": "Akuvox Control Panel",
+  "short_name": "Akuvox",
+  "description": "Panel de control para dispositivos Akuvox",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f1a14",
+  "theme_color": "#1a8a4a",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icons/AkuvoxLogo.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [],
+  "categories": [
+    "utilities",
+    "productivity"
+  ]
+}
