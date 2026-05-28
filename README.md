@@ -2,7 +2,7 @@
 
 > Panel web multi-dispositivo para gestionar sistemas de control de acceso **Akuvox**. Usuarios, horarios, logs de puerta y llamadas, todo desde una interfaz única.
 
-![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat&logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.13+-3776AB?style=flat&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=flat&logo=fastapi&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-local-003B57?style=flat&logo=sqlite&logoColor=white)
 ![PWA](https://img.shields.io/badge/PWA-ready-5A0FC8?style=flat&logo=pwa&logoColor=white)
@@ -43,7 +43,7 @@
 
 | Capa | Tecnología |
 |------|-----------|
-| Backend | Python 3.10+, FastAPI, httpx, python-jose |
+| Backend | Python 3.13+, FastAPI, httpx, python-jose |
 | Base de datos | SQLite (via módulo `sqlite3` nativo) |
 | Frontend | HTML5 + CSS3 + JavaScript vanilla |
 | Autenticación | JWT (HS256) |
@@ -54,7 +54,7 @@
 
 ## Requisitos
 
-- Python **3.10 o superior**
+- Python **3.13** (recomendado; 3.11 o 3.12 también funcionan)
 - Acceso de red al dispositivo Akuvox (misma LAN o VPN)
 - El dispositivo Akuvox debe tener la **HTTP API habilitada** en su configuración
 
@@ -109,7 +109,13 @@ TOKEN_EXPIRE_HOURS=8
 ### 4. Arrancar el servidor
 
 ```bash
-python -m uvicorn main:app --host 0.0.0.0 --port 8001 --reload
+python run.py
+```
+
+O equivalente con uvicorn directamente:
+
+```bash
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
 ```
 
 Abre el navegador en **http://localhost:8001**
@@ -227,6 +233,7 @@ Authorization: Bearer <token>
 |--------|------|-------------|
 | `POST` | `/api/auth/login` | Login, devuelve JWT |
 | `GET` | `/api/auth/me` | Usuario autenticado |
+| `GET` | `/api/health` | Estado del servicio |
 | `GET` | `/api/devices` | Lista dispositivos |
 | `POST` | `/api/devices` | Crear dispositivo |
 | `PUT` | `/api/devices/{id}` | Editar dispositivo |
@@ -236,10 +243,13 @@ Authorization: Bearer <token>
 | `POST` | `/api/devices/{id}/users` | Crear usuario |
 | `PUT` | `/api/devices/{id}/users/{uid}` | Editar usuario |
 | `DELETE` | `/api/devices/{id}/users` | Borrar usuarios |
+| `DELETE` | `/api/devices/{id}/users/all` | Borrar todos los usuarios |
 | `POST` | `/api/devices/{id}/users/scan` | Escanear tarjeta RFID |
 | `GET` | `/api/devices/{id}/logs/doors` | Eventos de puerta |
-| `DELETE` | `/api/devices/{id}/logs/doors` | Limpiar eventos |
+| `DELETE` | `/api/devices/{id}/logs/doors/{eid}` | Borrar evento |
+| `DELETE` | `/api/devices/{id}/logs/doors` | Limpiar todos los eventos |
 | `GET` | `/api/devices/{id}/logs/calls` | Registro de llamadas |
+| `DELETE` | `/api/devices/{id}/logs/calls/{cid}` | Borrar llamada |
 | `DELETE` | `/api/devices/{id}/logs/calls` | Limpiar llamadas |
 | `GET` | `/api/devices/{id}/logs/system/level` | Nivel de log del sistema |
 | `PUT` | `/api/devices/{id}/logs/system/level` | Cambiar nivel de log |
@@ -254,26 +264,45 @@ Authorization: Bearer <token>
 ## Arquitectura
 
 ```
-akubox/
+akuvoxTFG/
 ├── backend/
-│   ├── main.py              # FastAPI: rutas y lógica principal
-│   ├── akuvox_client.py     # Cliente HTTP para comunicarse con el Akuvox
-│   ├── auth.py              # Autenticación JWT
-│   ├── db.py                # Acceso a SQLite (dispositivos)
-│   ├── models.py            # Modelos Pydantic
+│   ├── run.py                     # Entrypoint: arranca uvicorn
 │   ├── requirements.txt
-│   ├── .env                 # Variables de entorno (no subir a git)
-│   └── .env.example
+│   ├── .env                       # Variables de entorno (no subir a git)
+│   ├── .env.example
+│   ├── panel.db                   # SQLite local (creada en el primer arranque)
+│   ├── app/
+│   │   ├── main.py                # App FastAPI, routers, estáticos
+│   │   ├── core/
+│   │   │   └── auth.py            # Autenticación JWT
+│   │   ├── db/
+│   │   │   ├── database.py        # Conexión SQLite (init_db, get_conn)
+│   │   │   └── devices.py         # CRUD del catálogo de dispositivos
+│   │   ├── models/
+│   │   │   └── schemas.py         # Modelos Pydantic
+│   │   ├── services/
+│   │   │   └── akuvox_client.py   # Cliente HTTP hacia los dispositivos Akuvox
+│   │   └── routers/
+│   │       ├── deps.py            # Dependencias compartidas (Auth, get_client)
+│   │       ├── auth.py            # /api/auth/* y /api/health
+│   │       ├── devices.py         # /api/devices
+│   │       ├── users.py           # /api/devices/{id}/users
+│   │       ├── logs.py            # /api/devices/{id}/logs/*
+│   │       └── schedules.py       # /api/devices/{id}/schedules
+│   └── tests/
+│       └── test_schedule.py       # Script de prueba de horarios
 └── frontend/
-    ├── index.html           # SPA principal
-    ├── app.js               # Lógica de la interfaz
-    ├── api.js               # Cliente HTTP → backend
-    ├── styles.css           # Estilos
-    ├── sw.js                # Service Worker (PWA)
-    ├── manifest.json        # Manifiesto PWA
-    └── icons/
-        ├── icon-192.png
-        └── icon-512.png
+    ├── index.html                 # Estructura principal del panel
+    ├── manifest.json              # Web App Manifest
+    ├── sw.js                      # Service Worker (PWA)
+    ├── css/
+    │   └── styles.css             # Estilos (light + dark theme)
+    ├── assets/icons/              # Logos e iconos PWA
+    └── js/
+        ├── main.js                # Arranque, exports a window.*, tema
+        ├── core/                  # config.js, api.js, utils.js, pagination.js
+        ├── features/              # Una vista/funcionalidad por archivo
+        └── components/            # datepicker.js, timepicker.js
 ```
 
 El frontend es servido directamente por FastAPI en `/static/`, por lo que **no se necesita servidor web adicional** ni proceso de build. Todo corre desde el mismo servidor en el puerto 8001.
